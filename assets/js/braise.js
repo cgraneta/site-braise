@@ -1,7 +1,7 @@
-/* BRAISE — V76 · script unique (toutes les pages)
+/* BRAISE — V2.17.1 · script unique (toutes les pages)
    Modules : préférences d'animation · images · en-tête et défilement ·
    défilement fluide et ancres · menu mobile · logo flamme · révélations
-   et rideaux · boutons magnétiques · carrousel Événements · visionneuse ·
+   et rideaux · boutons magnétiques · visionneuse ·
    moteur de gravure (simulation, « Merci », 404) · formulaire ·
    bouton devis mobile · FAQ */
 (() => {
@@ -197,117 +197,6 @@
     });
     b.addEventListener('pointerleave', () => { b.style.removeProperty('--mx'); b.style.removeProperty('--my'); });
   });
-
-  /* --- V1.96 — galerie orbitale premium : 5 s de pause, 1.6 s de transition --- */
-  (() => {
-    const ev = $('#evenements');
-    if (!ev || !ev.querySelector('.events-progress')) return;
-    const stage = $('.tiles', ev), tiles = $$('.tile', stage), dots = $$('.events-progress button', ev);
-    const prev = $('.events-prev', ev), next = $('.events-next', ev), counter = $('.events-counter', ev);
-    let orbit = false, current = 0, visual = 0, timer = null, paused = false, touching = false, startX = 0;
-    // V1.97 : le scroll n'est jamais intercepté. Il donne une impulsion visuelle légère.
-    let scrollTilt = 0, scrollTarget = 0, scrollFrame = 0, scrollIdle = null;
-    let lastScrollY = window.scrollY, lastScrollTime = 0;
-    const duration = 1600, dwell = 5500;
-    const scrollEnabled = () => orbit && !reduced() && !document.hidden && !ev.classList.contains('is-offscreen');
-    function animateTilt() {
-      scrollTilt += (scrollTarget - scrollTilt) * .115;
-      scrollTarget *= .90;
-      if (Math.abs(scrollTilt) < .025 && Math.abs(scrollTarget) < .025) {
-        scrollTilt = 0; scrollTarget = 0; scrollFrame = 0;
-        stage.style.removeProperty('--scroll-tilt');
-        return;
-      }
-      stage.style.setProperty('--scroll-tilt', scrollTilt.toFixed(3) + 'deg');
-      scrollFrame = requestAnimationFrame(animateTilt);
-    }
-    function resetTilt() {
-      scrollTilt = scrollTarget = 0;
-      if (scrollFrame) cancelAnimationFrame(scrollFrame);
-      scrollFrame = 0;
-      stage.style.removeProperty('--scroll-tilt');
-    }
-    function onPageScroll() {
-      const y = window.scrollY, delta = y - lastScrollY;
-      lastScrollY = y;
-      if (!scrollEnabled() || !delta || touching) return;
-      const rect = ev.getBoundingClientRect();
-      if (rect.bottom < innerHeight * .22 || rect.top > innerHeight * .78) return;
-      // Max 16° : mouvement de perspective, pas changement d'événement.
-      scrollTarget = Math.max(-16, Math.min(16, scrollTarget + delta * .075));
-      if (!scrollFrame) scrollFrame = requestAnimationFrame(animateTilt);
-      // Pendant le défilement, l'autoplay attend ; la page continue normalement.
-      stop();
-      clearTimeout(scrollIdle);
-      scrollIdle = setTimeout(() => { if (!paused) schedule(); }, 1100);
-    }
-    addEventListener('scroll', onPageScroll, {passive:true});
-    const stop = () => { clearTimeout(timer); timer = null; };
-    function render() {
-      if (!orbit) return;
-      const W = stage.clientWidth;
-      tiles.forEach((tile, i) => {
-        const delta = ((i - current + tiles.length) % tiles.length);
-        const relative = delta > tiles.length / 2 ? delta - tiles.length : delta;
-        const a = relative * 120 * Math.PI / 180;
-        const c = Math.cos(a), s = Math.sin(a);
-        const front = i === current;
-        tile.style.setProperty('--ox', (s * W * .56).toFixed(1) + 'px');
-        tile.style.setProperty('--oy', (-s * 18).toFixed(2) + 'deg');
-        tile.style.setProperty('--os', front ? '1' : '.85');
-        tile.style.setProperty('--oa', front ? '1' : '.20');
-        tile.style.setProperty('--ov', front || Math.abs(relative) === 1 ? 'visible' : 'hidden');
-        tile.classList.toggle('is-front', front);
-        tile.setAttribute('aria-hidden', String(!front));
-        tile.inert = !front;
-        $$('.curtain, .reveal', tile).forEach(el => el.classList.toggle('is-in', front));
-      });
-      dots.forEach((d,i) => { d.classList.toggle('on', i === current); d.setAttribute('aria-pressed', String(i === current)); });
-      if (counter) counter.textContent = String(current + 1).padStart(2, '0') + ' / ' + String(tiles.length).padStart(2, '0');
-    }
-    function schedule() {
-      stop();
-      if (!orbit || paused || document.hidden || !ev.matches(':not(.is-offscreen)')) return;
-      timer = setTimeout(() => go(1, false), dwell);
-    }
-    function go(dir, manual = true) {
-      if (!orbit) return;
-      current = (current + dir + tiles.length) % tiles.length;
-      render();
-      if (manual) { paused = true; stop(); }
-      else schedule();
-    }
-    function select(i) { if (!orbit) return; current = i; render(); paused = true; stop(); }
-    function mode() {
-      const enabled = !reduced() && innerWidth > 760 && innerHeight >= 620 && finePointer();
-      if (enabled === orbit) { if (orbit) render(); return; }
-      orbit = enabled;
-      ev.classList.toggle('is-orbit', orbit);
-      if (!orbit) {
-        stop(); resetTilt(); clearTimeout(scrollIdle);
-        tiles.forEach(t => { t.removeAttribute('style'); t.classList.remove('is-front'); t.removeAttribute('aria-hidden'); t.inert = false; });
-      } else { render(); schedule(); }
-    }
-    const observer = new IntersectionObserver(entries => {
-      ev.classList.toggle('is-offscreen', !entries[0].isIntersecting);
-      if (entries[0].isIntersecting) schedule(); else { stop(); resetTilt(); clearTimeout(scrollIdle); }
-    }, {threshold: .18});
-    observer.observe(ev);
-    ev.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { paused = true; stop(); } });
-    ev.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { paused = false; schedule(); } });
-    ev.addEventListener('focusin', () => { paused = true; stop(); });
-    ev.addEventListener('focusout', e => { if (!ev.contains(e.relatedTarget)) { paused = false; schedule(); } });
-    if (prev) prev.addEventListener('click', () => go(-1));
-    if (next) next.addEventListener('click', () => go(1));
-    dots.forEach((d,i) => d.addEventListener('click', () => select(i)));
-    stage.addEventListener('pointerdown', e => { if (!orbit) return; touching = true; startX = e.clientX; });
-    stage.addEventListener('pointerup', e => { if (!orbit || !touching) return; touching = false; const dx = e.clientX - startX; if (Math.abs(dx) > 35) go(dx < 0 ? 1 : -1); });
-    stage.addEventListener('pointercancel', () => { touching = false; });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else schedule(); });
-    motionHooks.push(mode);
-    addEventListener('resize', mode);
-    mode();
-  })();
 
   /* --- Visionneuse : agrandissement depuis la vignette ------------------ */
   (() => {
@@ -517,10 +406,11 @@
 
     const selection = name => section.querySelector(`input[name="${name}"]:checked`)?.value || '';
     const fonts = { elegant: 'Marcellus, Georgia, serif', signature: '"Cormorant Garamond", Georgia, serif', modern: 'Inter, Arial, sans-serif' };
+    const smartphoneFont = window.matchMedia('(max-width: 600px)');
     let completed = false;
     const composition = () => input.value.trim();
     const render = (animate = false) => {
-      const material = selection('engrave-material'), font = selection('engrave-font');
+      const material = selection('engrave-material'), font = smartphoneFont.matches ? 'signature' : selection('engrave-font');
       const hasText = Boolean(composition());
       button.disabled = !hasText;
       button.setAttribute('aria-disabled', String(!hasText));
@@ -578,6 +468,7 @@
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); render(true); } });
     let lw = canvas.clientWidth, lh = canvas.clientHeight;
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (canvas.clientWidth !== lw || canvas.clientHeight !== lh) { lw = canvas.clientWidth; lh = canvas.clientHeight; render(false); } }).observe(canvas);
+    smartphoneFont.addEventListener?.('change', () => render(false));
     if (document.fonts) document.fonts.ready.then(() => render(false));
     render(false);
   })();
@@ -724,8 +615,8 @@
   onScroll();
 })();
 
-/* V77: native swipe and progressive form; original desktop form and API preserved. */
-(()=>{const mq=matchMedia('(max-width:760px), (pointer:coarse) and (max-width:1024px)');const stage=document.querySelector('.tiles');if(stage&&document.querySelector('.events-progress')){const tiles=[...stage.querySelectorAll('.tile')],dots=[...document.querySelectorAll('.events-progress button')];const active=()=>{if(!mq.matches||document.querySelector('.events').classList.contains('is-orbit'))return;let i=tiles.reduce((best,t,k)=>Math.abs(t.getBoundingClientRect().left-stage.getBoundingClientRect().left)<Math.abs(tiles[best].getBoundingClientRect().left-stage.getBoundingClientRect().left)?k:best,0);dots.forEach((d,k)=>{d.classList.toggle('on',k===i);d.setAttribute('aria-pressed',String(k===i))})};stage.addEventListener('scroll',active,{passive:true});dots.forEach((d,i)=>d.addEventListener('click',()=>{if(mq.matches&&!document.querySelector('.events').classList.contains('is-orbit'))stage.scrollTo({left:tiles[i].offsetLeft-tiles[0].offsetLeft,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}));mq.addEventListener('change',active);active();}
+/* Formulaire progressif mobile : comportement existant conservé. */
+(()=>{const mq=matchMedia('(max-width:760px), (pointer:coarse) and (max-width:1024px)');
 const f=document.querySelector('#braiseEventForm');if(!f||!f.querySelector('.mobile-form-nav'))return;const panels=[...f.querySelectorAll('.mobile-form-panel')],nav=f.querySelector('.mobile-form-nav'),next=nav.querySelector('[data-form-next]'),back=nav.querySelector('[data-form-back]');let step=0;function render(){f.classList.toggle('is-wizard',mq.matches);panels.forEach((p,i)=>p.hidden=mq.matches&&i!==step);nav.querySelector('.mobile-form-progress').textContent=`Étape ${step+1}/3 — ${['Votre événement','Votre projet','Vos coordonnées'][step]}`;back.hidden=step===0;next.hidden=step===2}function move(i){step=i;render();panels[i].querySelector('input,select,textarea')?.focus({preventScroll:true})}next.addEventListener('click',()=>{let invalid=[...panels[step].querySelectorAll('[required]')].find(x=>!x.checkValidity()||(x.minLength>0&&x.value.trim().length<x.minLength));if(invalid){invalid.reportValidity();invalid.focus();return}move(Math.min(2,step+1))});back.addEventListener('click',()=>move(Math.max(0,step-1)));f.addEventListener('submit',e=>{if(!mq.matches)return;if(step<2){e.preventDefault();e.stopImmediatePropagation();next.click();return}let bad=panels.findIndex(p=>[...p.querySelectorAll('[required]')].some(x=>!x.checkValidity()||(x.minLength>0&&x.value.trim().length<x.minLength)));if(bad>=0&&bad!==step)move(bad)},true);document.querySelectorAll('[data-event]').forEach(a=>a.addEventListener('click',()=>{step=0;render()}));mq.addEventListener('change',render);render();})();
 
 (()=>{const v=document.querySelector('.hero-video');if(!v)return;const host=v.closest('.hero-media');const reduced={get matches(){return document.documentElement.dataset.motion==='off'}};const saveData=()=>!!navigator.connection?.saveData;let visible=true,requested=false;
