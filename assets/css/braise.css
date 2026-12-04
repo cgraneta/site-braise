@@ -1075,3 +1075,23 @@ html:not(.motion) .reveal,html:not(.motion) .curtain{
 /* V2.17: visible content until animation engine is ready. */
 html:not(.motion-ready) .reveal,html:not(.motion-ready) .curtain{opacity:1!important;translate:none!important;transform:none!important;clip-path:none!important}
 .motion-toggle:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+
+/* V2.17.2 — Correction aperçu gravure bois */
+
+#gravure .engrave-board[data-material="bois"] {
+  background-size: 110% auto !important;
+  background-position: 50% 52% !important;
+  background-repeat: no-repeat !important;
+  background-color: #211c18 !important;
+}
+
+#gravure .engrave-board[data-material="bois"] canvas,
+#gravure .engrave-controls .engrave-board[data-material="bois"] canvas {
+  position: absolute !important;
+  left: 8% !important;
+  top: 15% !important;
+  width: 84% !important;
+  height: 70% !important;
+  margin: 0 !important;
+  transform: none !important;
+}
