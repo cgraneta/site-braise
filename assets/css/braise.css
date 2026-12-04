@@ -1078,8 +1078,8 @@ html:not(.motion-ready) .reveal,html:not(.motion-ready) .curtain{opacity:1!impor
 
 /* V2.17.4 — Correction cadrage gravure bois */
 #gravure .engrave-board[data-material="bois"] {
-  background-size: 300% auto !important;
-  background-position: 100% 100% !important;
+  background-size: 175% auto !important;
+  background-position: 12% 27% !important;
   background-repeat: no-repeat !important;
 }
 #gravure .engrave-board[data-material="bois"] canvas,
@@ -1091,4 +1091,15 @@ html:not(.motion-ready) .reveal,html:not(.motion-ready) .curtain{opacity:1!impor
   height: 72% !important;
   margin: 0 !important;
   transform: none !important;
+}
+
+/* V2.17.5 — interface smartphone */
+@media (max-width: 600px) {
+  #gravure .engrave-field:has(.engrave-fonts) { display:none !important; }
+  #gravure .engrave-materials { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:4px; border:1px solid #65594d; border-radius:999px; background:#24211e; }
+  #gravure .engrave-materials label span { min-height:44px !important; padding:8px 12px !important; align-items:center !important; border:0 !important; border-radius:999px !important; box-shadow:none !important; text-shadow:none !important; transform:none !important; }
+  #gravure .engrave-materials label:nth-child(n) span { background:transparent !important; }
+  #gravure .engrave-materials label input:checked + span { background:#d83a27 !important; }
+  #gravure .engrave-materials label span::before, #gravure .engrave-materials label span::after { display:none !important; }
+  #gravure .engrave-materials input:focus-visible + span { outline:2px solid #f5f0e5; outline-offset:2px; }
 }
