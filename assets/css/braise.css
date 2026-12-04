@@ -1103,3 +1103,12 @@ html:not(.motion-ready) .reveal,html:not(.motion-ready) .curtain{opacity:1!impor
   #gravure .engrave-materials label span::before, #gravure .engrave-materials label span::after { display:none !important; }
   #gravure .engrave-materials input:focus-visible + span { outline:2px solid #f5f0e5; outline-offset:2px; }
 }
+
+/* V2.17.6 — typographies sans débordement */
+@media (min-width:601px){
+  #gravure .engrave-fonts label {container-type:inline-size;min-width:0}
+  #gravure .engrave-fonts label span {box-sizing:border-box;width:100%;min-width:0;padding:8px 4px;letter-spacing:0;overflow-wrap:anywhere;line-height:1.2}
+  #gravure .engrave-fonts label:nth-child(1) span {font-size:clamp(10px,11cqi,16px)}
+  #gravure .engrave-fonts label:nth-child(2) span {font-size:clamp(10px,11cqi,18px)}
+  #gravure .engrave-fonts label:nth-child(3) span {font-size:clamp(8px,7.5cqi,11px)}
+}
