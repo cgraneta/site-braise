@@ -291,24 +291,26 @@
     const state = engrave.tokens.get(canvas) || 0;
     const id = state + 1; engrave.tokens.set(canvas, id);
     const c = canvas.getContext('2d');
-    const w = canvas.clientWidth || 300, h = canvas.clientHeight || 160, d = Math.min(devicePixelRatio || 1, 2);
+    const w = canvas.clientWidth || 300, h = canvas.clientHeight || 160, d = Math.min(3, Math.max(2, devicePixelRatio || 1));
     canvas.width = w * d; canvas.height = h * d;
     c.setTransform(d, 0, 0, d, 0, 0);
     const mask = document.createElement('canvas');
-    mask.width = Math.round(w); mask.height = Math.round(h);
+    mask.width = Math.round(w * d); mask.height = Math.round(h * d);
     const m = mask.getContext('2d');
+    const sx = mask.width / w, sy = mask.height / h;
+    m.setTransform(sx, 0, 0, sy, 0, 0);
     let size = Math.min(84, h * 0.46);
     const setFont = () => { m.font = `${weight} ${size}px ${font}`; };
     setFont();
     while (m.measureText(text).width > w * 0.84 && size > 10) { size--; setFont(); }
     m.textAlign = 'center'; m.textBaseline = 'middle';
-    m.fillStyle = material === 'metal' ? '#41484b' : material === 'verre' ? '#e8f7ff' : '#432719'; m.shadowColor = material === 'metal' ? '#303638' : material === 'verre' ? '#edfaff' : '#793e20'; m.shadowBlur = material === 'verre' ? 4 : 1.5;
+    m.fillStyle = material === 'metal' ? '#41484b' : material === 'verre' ? '#e8f7ff' : '#432719'; m.shadowColor = material === 'metal' ? '#303638' : material === 'verre' ? '#edfaff' : '#793e20'; m.shadowBlur = material === 'verre' ? 4 * d : 0.65 * d;
     m.fillText(text, w / 2, h / 2);
     const pix = m.getImageData(0, 0, mask.width, mask.height).data, rows = [];
-    for (let y = 0; y < mask.height; y += 2) {
+    for (let y = 0; y < mask.height; y += Math.max(1, Math.round(2 * sy))) {
       let lo = mask.width, hi = -1;
       for (let x = 0; x < mask.width; x++) if (pix[(y * mask.width + x) * 4 + 3] > 30) { lo = Math.min(lo, x); hi = x; }
-      if (hi >= lo) rows.push({ y, lo, hi });
+      if (hi >= lo) rows.push({ y: y / sy, lo: lo / sx, hi: hi / sx });
     }
     if (!animate && canvas.closest(".engrave-board")) {
       c.clearRect(0,0,w,h);
@@ -322,7 +324,7 @@
         c.font = previewFont; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.globalAlpha = pulse;
         c.strokeStyle = '#a9e7ff'; c.lineWidth = 1.45;
-        c.shadowColor = '#228dff'; c.shadowBlur = 6 + pulse * 16;
+        c.shadowColor = '#228dff'; c.shadowBlur = (3 + pulse * 7) * d;
         c.strokeText(text, w/2, h/2);
         c.restore();
         if (!reduced() && document.visibilityState === 'visible' && canvas.getBoundingClientRect().bottom > 0 && canvas.getBoundingClientRect().top < innerHeight) requestAnimationFrame(drawPreview);
@@ -331,7 +333,7 @@
       onStatus('preview'); return;
     }
     if (!animate || reduced() || !rows.length) {
-      c.clearRect(0, 0, w, h); c.drawImage(mask, 0, 0);
+      c.clearRect(0, 0, w, h); c.drawImage(mask, 0, 0, w, h);
       onStatus('done');
       return;
     }
@@ -343,9 +345,9 @@
       const p = clamp((now - start) / duration), q = p * rows.length, i = Math.min(rows.length - 1, Math.floor(q)), r = rows[i], f = q - i;
       const x = i % 2 ? r.hi - (r.hi - r.lo) * f : r.lo + (r.hi - r.lo) * f;
       c.clearRect(0, 0, w, h);
-      if (r.y > 0) c.drawImage(mask, 0, 0, mask.width, r.y, 0, 0, mask.width, r.y);
+      if (r.y > 0) c.drawImage(mask, 0, 0, mask.width, r.y * sy, 0, 0, w, r.y);
       const a = i % 2 ? x : r.lo, b = i % 2 ? r.hi : x;
-      if (b > a) c.drawImage(mask, a, r.y, b - a, 2, a, r.y, b - a, 2);
+      if (b > a) c.drawImage(mask, a * sx, r.y * sy, (b - a) * sx, Math.min(Math.round(2 * sy), mask.height - r.y * sy), a, r.y, b - a, Math.min(Math.round(2 * sy) / sy, h - r.y));
       if (p < 1) {
         c.save();
         const beam = c.createLinearGradient(x, 0, x, r.y);
@@ -368,7 +370,7 @@
         }
         requestAnimationFrame(frame);
       } else {
-        c.clearRect(0, 0, w, h); c.drawImage(mask, 0, 0);
+        c.clearRect(0, 0, w, h); c.drawImage(mask, 0, 0, w, h);
         onStatus('done');
       }
     })(start);
