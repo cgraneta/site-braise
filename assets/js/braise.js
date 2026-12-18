@@ -1,7 +1,7 @@
-/* BRAISE — V76 · script unique (toutes les pages)
+/* BRAISE — V2.17.1 · script unique (toutes les pages)
    Modules : préférences d'animation · images · en-tête et défilement ·
    défilement fluide et ancres · menu mobile · logo flamme · révélations
-   et rideaux · boutons magnétiques · carrousel Événements · visionneuse ·
+   et rideaux · boutons magnétiques · visionneuse ·
    moteur de gravure (simulation, « Merci », 404) · formulaire ·
    bouton devis mobile · FAQ */
 (() => {
@@ -19,14 +19,14 @@
   const reduced = () => root.dataset.motion === 'off';
   const motionHooks = [];
   function applyMotion() {
-    root.classList.toggle('motion', !reduced());
+    root.classList.toggle('motion', !reduced() && root.classList.contains('motion-ready'));
     $$('.motion-toggle').forEach(t => {
       const on = !reduced();
-      t.setAttribute('aria-pressed', String(on));
+      t.setAttribute('aria-checked', String(on));
       t.setAttribute('aria-label', `Animations : ${on ? 'ON' : 'OFF'}. Cliquer pour ${on ? 'désactiver' : 'activer'}.`);
-      t.textContent = `Animations : ${on ? 'ON' : 'OFF'}`;
+      const state = t.querySelector('.motion-state'); if (state) state.textContent = on ? 'ON' : 'OFF'; else t.textContent = `Animations : ${on ? 'ON' : 'OFF'}`;
     });
-    motionHooks.forEach(fn => fn());
+    motionHooks.forEach(fn => { try { fn(); } catch (error) { console.warn("BRAISE motion", error); } });
   }
   document.addEventListener('braise:motion-change', applyMotion);
   applyMotion();
@@ -126,17 +126,32 @@
     const set = v => { logo.classList.toggle('is-lit', v); sync(); };
     logo.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') set(true); });
     logo.addEventListener('focus', () => set(true));
-    logo.addEventListener('click', e => { e.preventDefault(); set(false); document.getElementById('accueil')?.scrollIntoView({behavior: reduced() ? 'instant' : 'smooth',block:'start'}); if (location.hash !== '#accueil') history.replaceState(null, '', '#accueil'); });
+    logo.addEventListener('click', e => { e.preventDefault(); set(false); document.getElementById('accueil')?.scrollIntoView({behavior: reduced() ? 'auto' : 'smooth',block:'start'}); if (location.hash !== '#accueil') history.replaceState(null, '', '#accueil'); });
     document.addEventListener('visibilitychange', sync);
     motionHooks.push(sync);
   })();
 
   /* --- Révélations et rideaux d'image ---------------------------------- */
-  const io = new IntersectionObserver(entries => entries.forEach(e => {
-    if (e.target.closest('.events.is-orbit .tile')) return;
-    e.target.classList.toggle('is-in', e.isIntersecting);
-  }), { threshold: 0, rootMargin: '0px 220px' });
-  $$('.reveal, .curtain').forEach(el => io.observe(el));
+  // Replay on re-entry; observe stable parent boxes where possible.
+  const revealTargets = $$('.reveal, .curtain').filter(el => !el.matches('.gallery .frame, .atelier-grid .frame') || !('IntersectionObserver' in window));
+  // Geometry uses untransformed layout coordinates, with hysteresis outside viewport.
+  const revealSync = () => {
+    for (const el of revealTargets) {
+      let y = 0, node = el;
+      while (node) { y += node.offsetTop; node = node.offsetParent; }
+      const top = y - scrollY, bottom = top + el.offsetHeight;
+      if (top < innerHeight + 40 && bottom > -40) el.classList.add('is-in');
+      else if (top > innerHeight + 180 || bottom < -180) el.classList.remove('is-in');
+    }
+  };
+  const io = null; // All reveals share the scroll scheduler; no moving-target observer.
+  scrollHooks.push(revealSync);
+  addEventListener('resize', revealSync, {passive:true});
+  addEventListener('load', revealSync, {once:true});
+  motionHooks.push(revealSync);
+  revealSync();
+  root.classList.add('motion-ready');
+  applyMotion();
   /* V1.90 — stagger per visual row, observe stationary figures instead of moving frames */
   $$('.gallery, .atelier-grid').forEach(group => {
     const figures = Array.from(group.children).filter(el => el.querySelector('.frame'));
@@ -151,11 +166,12 @@
       });
     };
     sequence(); addEventListener('resize', sequence);
+    if (!('IntersectionObserver' in window)) return;
     const observer = new IntersectionObserver(entries => entries.forEach(entry => {
       const frame = $('.frame', entry.target);
       frame.classList.toggle('is-in', entry.isIntersecting);
     }), {threshold:0, rootMargin:'0px'});
-    figures.forEach(figure => {io.unobserve($('.frame',figure)); observer.observe(figure);});
+    figures.forEach(figure => {io?.unobserve($('.frame',figure)); observer.observe(figure);});
   });
   const atelierFrames = $$('.atelier-grid .frame');
   scrollHooks.push(() => {
@@ -181,117 +197,6 @@
     });
     b.addEventListener('pointerleave', () => { b.style.removeProperty('--mx'); b.style.removeProperty('--my'); });
   });
-
-  /* --- V1.96 — galerie orbitale premium : 5 s de pause, 1.6 s de transition --- */
-  (() => {
-    const ev = $('#evenements');
-    if (!ev || !ev.querySelector('.events-progress')) return;
-    const stage = $('.tiles', ev), tiles = $$('.tile', stage), dots = $$('.events-progress button', ev);
-    const prev = $('.events-prev', ev), next = $('.events-next', ev), counter = $('.events-counter', ev);
-    let orbit = false, current = 0, visual = 0, timer = null, paused = false, touching = false, startX = 0;
-    // V1.97 : le scroll n'est jamais intercepté. Il donne une impulsion visuelle légère.
-    let scrollTilt = 0, scrollTarget = 0, scrollFrame = 0, scrollIdle = null;
-    let lastScrollY = window.scrollY, lastScrollTime = 0;
-    const duration = 1600, dwell = 5500;
-    const scrollEnabled = () => orbit && !reduced() && !document.hidden && !ev.classList.contains('is-offscreen');
-    function animateTilt() {
-      scrollTilt += (scrollTarget - scrollTilt) * .115;
-      scrollTarget *= .90;
-      if (Math.abs(scrollTilt) < .025 && Math.abs(scrollTarget) < .025) {
-        scrollTilt = 0; scrollTarget = 0; scrollFrame = 0;
-        stage.style.removeProperty('--scroll-tilt');
-        return;
-      }
-      stage.style.setProperty('--scroll-tilt', scrollTilt.toFixed(3) + 'deg');
-      scrollFrame = requestAnimationFrame(animateTilt);
-    }
-    function resetTilt() {
-      scrollTilt = scrollTarget = 0;
-      if (scrollFrame) cancelAnimationFrame(scrollFrame);
-      scrollFrame = 0;
-      stage.style.removeProperty('--scroll-tilt');
-    }
-    function onPageScroll() {
-      const y = window.scrollY, delta = y - lastScrollY;
-      lastScrollY = y;
-      if (!scrollEnabled() || !delta || touching) return;
-      const rect = ev.getBoundingClientRect();
-      if (rect.bottom < innerHeight * .22 || rect.top > innerHeight * .78) return;
-      // Max 16° : mouvement de perspective, pas changement d'événement.
-      scrollTarget = Math.max(-16, Math.min(16, scrollTarget + delta * .075));
-      if (!scrollFrame) scrollFrame = requestAnimationFrame(animateTilt);
-      // Pendant le défilement, l'autoplay attend ; la page continue normalement.
-      stop();
-      clearTimeout(scrollIdle);
-      scrollIdle = setTimeout(() => { if (!paused) schedule(); }, 1100);
-    }
-    addEventListener('scroll', onPageScroll, {passive:true});
-    const stop = () => { clearTimeout(timer); timer = null; };
-    function render() {
-      if (!orbit) return;
-      const W = stage.clientWidth;
-      tiles.forEach((tile, i) => {
-        const delta = ((i - current + tiles.length) % tiles.length);
-        const relative = delta > tiles.length / 2 ? delta - tiles.length : delta;
-        const a = relative * 120 * Math.PI / 180;
-        const c = Math.cos(a), s = Math.sin(a);
-        const front = i === current;
-        tile.style.setProperty('--ox', (s * W * .56).toFixed(1) + 'px');
-        tile.style.setProperty('--oy', (-s * 18).toFixed(2) + 'deg');
-        tile.style.setProperty('--os', front ? '1' : '.85');
-        tile.style.setProperty('--oa', front ? '1' : '.20');
-        tile.style.setProperty('--ov', front || Math.abs(relative) === 1 ? 'visible' : 'hidden');
-        tile.classList.toggle('is-front', front);
-        tile.setAttribute('aria-hidden', String(!front));
-        tile.inert = !front;
-        $$('.curtain, .reveal', tile).forEach(el => el.classList.toggle('is-in', front));
-      });
-      dots.forEach((d,i) => { d.classList.toggle('on', i === current); d.setAttribute('aria-pressed', String(i === current)); });
-      if (counter) counter.textContent = String(current + 1).padStart(2, '0') + ' / ' + String(tiles.length).padStart(2, '0');
-    }
-    function schedule() {
-      stop();
-      if (!orbit || paused || document.hidden || !ev.matches(':not(.is-offscreen)')) return;
-      timer = setTimeout(() => go(1, false), dwell);
-    }
-    function go(dir, manual = true) {
-      if (!orbit) return;
-      current = (current + dir + tiles.length) % tiles.length;
-      render();
-      if (manual) { paused = true; stop(); }
-      else schedule();
-    }
-    function select(i) { if (!orbit) return; current = i; render(); paused = true; stop(); }
-    function mode() {
-      const enabled = !reduced() && innerWidth > 760 && innerHeight >= 620 && finePointer();
-      if (enabled === orbit) { if (orbit) render(); return; }
-      orbit = enabled;
-      ev.classList.toggle('is-orbit', orbit);
-      if (!orbit) {
-        stop(); resetTilt(); clearTimeout(scrollIdle);
-        tiles.forEach(t => { t.removeAttribute('style'); t.classList.remove('is-front'); t.removeAttribute('aria-hidden'); t.inert = false; });
-      } else { render(); schedule(); }
-    }
-    const observer = new IntersectionObserver(entries => {
-      ev.classList.toggle('is-offscreen', !entries[0].isIntersecting);
-      if (entries[0].isIntersecting) schedule(); else { stop(); resetTilt(); clearTimeout(scrollIdle); }
-    }, {threshold: .18});
-    observer.observe(ev);
-    ev.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { paused = true; stop(); } });
-    ev.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { paused = false; schedule(); } });
-    ev.addEventListener('focusin', () => { paused = true; stop(); });
-    ev.addEventListener('focusout', e => { if (!ev.contains(e.relatedTarget)) { paused = false; schedule(); } });
-    if (prev) prev.addEventListener('click', () => go(-1));
-    if (next) next.addEventListener('click', () => go(1));
-    dots.forEach((d,i) => d.addEventListener('click', () => select(i)));
-    stage.addEventListener('pointerdown', e => { if (!orbit) return; touching = true; startX = e.clientX; });
-    stage.addEventListener('pointerup', e => { if (!orbit || !touching) return; touching = false; const dx = e.clientX - startX; if (Math.abs(dx) > 35) go(dx < 0 ? 1 : -1); });
-    stage.addEventListener('pointercancel', () => { touching = false; });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else schedule(); });
-    motionHooks.push(mode);
-    addEventListener('resize', mode);
-    mode();
-  })();
 
   /* --- Visionneuse : agrandissement depuis la vignette ------------------ */
   (() => {
@@ -386,24 +291,26 @@
     const state = engrave.tokens.get(canvas) || 0;
     const id = state + 1; engrave.tokens.set(canvas, id);
     const c = canvas.getContext('2d');
-    const w = canvas.clientWidth || 300, h = canvas.clientHeight || 160, d = Math.min(devicePixelRatio || 1, 2);
+    const w = canvas.clientWidth || 300, h = canvas.clientHeight || 160, d = Math.min(3, Math.max(2, devicePixelRatio || 1));
     canvas.width = w * d; canvas.height = h * d;
     c.setTransform(d, 0, 0, d, 0, 0);
     const mask = document.createElement('canvas');
-    mask.width = Math.round(w); mask.height = Math.round(h);
+    mask.width = Math.round(w * d); mask.height = Math.round(h * d);
     const m = mask.getContext('2d');
+    const sx = mask.width / w, sy = mask.height / h;
+    m.setTransform(sx, 0, 0, sy, 0, 0);
     let size = Math.min(84, h * 0.46);
     const setFont = () => { m.font = `${weight} ${size}px ${font}`; };
     setFont();
     while (m.measureText(text).width > w * 0.84 && size > 10) { size--; setFont(); }
     m.textAlign = 'center'; m.textBaseline = 'middle';
-    m.fillStyle = material === 'metal' ? '#41484b' : material === 'verre' ? '#e8f7ff' : '#432719'; m.shadowColor = material === 'metal' ? '#303638' : material === 'verre' ? '#edfaff' : '#793e20'; m.shadowBlur = material === 'verre' ? 4 : 1.5;
+    m.fillStyle = material === 'metal' ? '#41484b' : material === 'verre' ? '#e8f7ff' : '#432719'; m.shadowColor = material === 'metal' ? '#303638' : material === 'verre' ? '#edfaff' : '#793e20'; m.shadowBlur = material === 'verre' ? 4 * d : 0.65 * d;
     m.fillText(text, w / 2, h / 2);
     const pix = m.getImageData(0, 0, mask.width, mask.height).data, rows = [];
-    for (let y = 0; y < mask.height; y += 2) {
+    for (let y = 0; y < mask.height; y += Math.max(1, Math.round(2 * sy))) {
       let lo = mask.width, hi = -1;
       for (let x = 0; x < mask.width; x++) if (pix[(y * mask.width + x) * 4 + 3] > 30) { lo = Math.min(lo, x); hi = x; }
-      if (hi >= lo) rows.push({ y, lo, hi });
+      if (hi >= lo) rows.push({ y: y / sy, lo: lo / sx, hi: hi / sx });
     }
     if (!animate && canvas.closest(".engrave-board")) {
       c.clearRect(0,0,w,h);
@@ -417,7 +324,7 @@
         c.font = previewFont; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.globalAlpha = pulse;
         c.strokeStyle = '#a9e7ff'; c.lineWidth = 1.45;
-        c.shadowColor = '#228dff'; c.shadowBlur = 6 + pulse * 16;
+        c.shadowColor = '#228dff'; c.shadowBlur = (3 + pulse * 7) * d;
         c.strokeText(text, w/2, h/2);
         c.restore();
         if (!reduced() && document.visibilityState === 'visible' && canvas.getBoundingClientRect().bottom > 0 && canvas.getBoundingClientRect().top < innerHeight) requestAnimationFrame(drawPreview);
@@ -426,7 +333,7 @@
       onStatus('preview'); return;
     }
     if (!animate || reduced() || !rows.length) {
-      c.clearRect(0, 0, w, h); c.drawImage(mask, 0, 0);
+      c.clearRect(0, 0, w, h); c.drawImage(mask, 0, 0, w, h);
       onStatus('done');
       return;
     }
@@ -438,9 +345,9 @@
       const p = clamp((now - start) / duration), q = p * rows.length, i = Math.min(rows.length - 1, Math.floor(q)), r = rows[i], f = q - i;
       const x = i % 2 ? r.hi - (r.hi - r.lo) * f : r.lo + (r.hi - r.lo) * f;
       c.clearRect(0, 0, w, h);
-      if (r.y > 0) c.drawImage(mask, 0, 0, mask.width, r.y, 0, 0, mask.width, r.y);
+      if (r.y > 0) c.drawImage(mask, 0, 0, mask.width, r.y * sy, 0, 0, w, r.y);
       const a = i % 2 ? x : r.lo, b = i % 2 ? r.hi : x;
-      if (b > a) c.drawImage(mask, a, r.y, b - a, 2, a, r.y, b - a, 2);
+      if (b > a) c.drawImage(mask, a * sx, r.y * sy, (b - a) * sx, Math.min(Math.round(2 * sy), mask.height - r.y * sy), a, r.y, b - a, Math.min(Math.round(2 * sy) / sy, h - r.y));
       if (p < 1) {
         c.save();
         const beam = c.createLinearGradient(x, 0, x, r.y);
@@ -463,7 +370,7 @@
         }
         requestAnimationFrame(frame);
       } else {
-        c.clearRect(0, 0, w, h); c.drawImage(mask, 0, 0);
+        c.clearRect(0, 0, w, h); c.drawImage(mask, 0, 0, w, h);
         onStatus('done');
       }
     })(start);
@@ -488,12 +395,24 @@
     };
     arrangeEngraving();
     mobileLayout.addEventListener?.('change', arrangeEngraving);
+    // Après un changement de taille/orientation, le canvas doit être recalculé
+    // selon les dimensions réelles de la planche, sinon le texte se décale.
+    let resizePending = false;
+    const syncPreview = () => {
+      if (resizePending) return;
+      resizePending = true;
+      requestAnimationFrame(() => { resizePending = false; render(false); });
+    };
+    if ('ResizeObserver' in window) new ResizeObserver(syncPreview).observe(board);
+    window.addEventListener('orientationchange', syncPreview, {passive:true});
+
     const selection = name => section.querySelector(`input[name="${name}"]:checked`)?.value || '';
     const fonts = { elegant: 'Marcellus, Georgia, serif', signature: '"Cormorant Garamond", Georgia, serif', modern: 'Inter, Arial, sans-serif' };
+    const smartphoneFont = window.matchMedia('(max-width: 600px)');
     let completed = false;
     const composition = () => input.value.trim();
     const render = (animate = false) => {
-      const material = selection('engrave-material'), font = selection('engrave-font');
+      const material = selection('engrave-material'), font = smartphoneFont.matches ? 'signature' : selection('engrave-font');
       const hasText = Boolean(composition());
       button.disabled = !hasText;
       button.setAttribute('aria-disabled', String(!hasText));
@@ -542,7 +461,7 @@
       if (mobileLayout.matches && input.value.trim() && stage) {
         // Attendre la mise en page avant d'amener la gravure dans la zone visible.
         requestAnimationFrame(() => stage.scrollIntoView({
-          behavior: reduced() ? 'instant' : 'smooth', block: 'center'
+          behavior: reduced() ? 'auto' : 'smooth', block: 'center'
         }));
       }
     });
@@ -551,6 +470,7 @@
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); render(true); } });
     let lw = canvas.clientWidth, lh = canvas.clientHeight;
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (canvas.clientWidth !== lw || canvas.clientHeight !== lh) { lw = canvas.clientWidth; lh = canvas.clientHeight; render(false); } }).observe(canvas);
+    smartphoneFont.addEventListener?.('change', () => render(false));
     if (document.fonts) document.fonts.ready.then(() => render(false));
     render(false);
   })();
@@ -643,8 +563,6 @@
         date: String(data.date || '').trim(),
         lieu: String(data.place || '').trim(),
         message: [
-          'Nombre d’invités : ' + (data.guests || 'À définir'),
-          'Prestation envisagée : ' + (data.objects || 'À définir'),
           'Projet : ' + (data.message || 'À définir')
         ].join('\n')
       };
@@ -699,9 +617,9 @@
   onScroll();
 })();
 
-/* V77: native swipe and progressive form; original desktop form and API preserved. */
-(()=>{const mq=matchMedia('(max-width:760px), (pointer:coarse) and (max-width:1024px)');const stage=document.querySelector('.tiles');if(!stage||!document.querySelector('.events-progress'))return;const tiles=[...stage.querySelectorAll('.tile')],dots=[...document.querySelectorAll('.events-progress button')];const active=()=>{if(!mq.matches||document.querySelector('.events').classList.contains('is-orbit'))return;let i=tiles.reduce((best,t,k)=>Math.abs(t.getBoundingClientRect().left-stage.getBoundingClientRect().left)<Math.abs(tiles[best].getBoundingClientRect().left-stage.getBoundingClientRect().left)?k:best,0);dots.forEach((d,k)=>{d.classList.toggle('on',k===i);d.setAttribute('aria-pressed',String(k===i))})};stage.addEventListener('scroll',active,{passive:true});dots.forEach((d,i)=>d.addEventListener('click',()=>{if(mq.matches&&!document.querySelector('.events').classList.contains('is-orbit'))stage.scrollTo({left:tiles[i].offsetLeft-tiles[0].offsetLeft,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})}));mq.addEventListener('change',active);active();
-const f=document.querySelector('#braiseEventForm'),panels=[...f.querySelectorAll('.mobile-form-panel')],nav=f.querySelector('.mobile-form-nav'),next=nav.querySelector('[data-form-next]'),back=nav.querySelector('[data-form-back]');let step=0;function render(){f.classList.toggle('is-wizard',mq.matches);panels.forEach((p,i)=>p.hidden=mq.matches&&i!==step);nav.querySelector('.mobile-form-progress').textContent=`Étape ${step+1}/3 — ${['Votre événement','Votre projet','Vos coordonnées'][step]}`;back.hidden=step===0;next.hidden=step===2}function move(i){step=i;render();panels[i].querySelector('input,select,textarea')?.focus({preventScroll:true})}next.addEventListener('click',()=>{let invalid=[...panels[step].querySelectorAll('[required]')].find(x=>!x.checkValidity()||(x.minLength>0&&x.value.trim().length<x.minLength));if(invalid){invalid.reportValidity();invalid.focus();return}move(Math.min(2,step+1))});back.addEventListener('click',()=>move(Math.max(0,step-1)));f.addEventListener('submit',e=>{if(!mq.matches)return;if(step<2){e.preventDefault();e.stopImmediatePropagation();next.click();return}let bad=panels.findIndex(p=>[...p.querySelectorAll('[required]')].some(x=>!x.checkValidity()||(x.minLength>0&&x.value.trim().length<x.minLength)));if(bad>=0&&bad!==step)move(bad)},true);document.querySelectorAll('[data-event]').forEach(a=>a.addEventListener('click',()=>{step=0;render()}));mq.addEventListener('change',render);render();})();
+/* Formulaire progressif mobile : comportement existant conservé. */
+(()=>{const mq=matchMedia('(max-width:760px), (pointer:coarse) and (max-width:1024px)');
+const f=document.querySelector('#braiseEventForm');if(!f||!f.querySelector('.mobile-form-nav'))return;const panels=[...f.querySelectorAll('.mobile-form-panel')],nav=f.querySelector('.mobile-form-nav'),next=nav.querySelector('[data-form-next]'),back=nav.querySelector('[data-form-back]');let step=0;function render(){f.classList.toggle('is-wizard',mq.matches);panels.forEach((p,i)=>p.hidden=mq.matches&&i!==step);nav.querySelector('.mobile-form-progress').textContent=`Étape ${step+1}/3 — ${['Votre événement','Votre projet','Vos coordonnées'][step]}`;back.hidden=step===0;next.hidden=step===2}function move(i){step=i;render();panels[i].querySelector('input,select,textarea')?.focus({preventScroll:true})}next.addEventListener('click',()=>{let invalid=[...panels[step].querySelectorAll('[required]')].find(x=>!x.checkValidity()||(x.minLength>0&&x.value.trim().length<x.minLength));if(invalid){invalid.reportValidity();invalid.focus();return}move(Math.min(2,step+1))});back.addEventListener('click',()=>move(Math.max(0,step-1)));f.addEventListener('submit',e=>{if(!mq.matches)return;if(step<2){e.preventDefault();e.stopImmediatePropagation();next.click();return}let bad=panels.findIndex(p=>[...p.querySelectorAll('[required]')].some(x=>!x.checkValidity()||(x.minLength>0&&x.value.trim().length<x.minLength)));if(bad>=0&&bad!==step)move(bad)},true);document.querySelectorAll('[data-event]').forEach(a=>a.addEventListener('click',()=>{step=0;render()}));mq.addEventListener('change',render);render();})();
 
 (()=>{const v=document.querySelector('.hero-video');if(!v)return;const host=v.closest('.hero-media');const reduced={get matches(){return document.documentElement.dataset.motion==='off'}};const saveData=()=>!!navigator.connection?.saveData;let visible=true,requested=false;
 const hide=()=>host.classList.remove('video-playing');

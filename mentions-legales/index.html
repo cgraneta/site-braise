@@ -12,8 +12,8 @@
 <link rel="preload" href="../assets/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../assets/fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/css/braise.css">
-<script>(function(d){d.classList.add('js');try{if(!(matchMedia('(prefers-reduced-motion: reduce)').matches||localStorage.getItem('braise-motion')==='off'))d.classList.add('motion')}catch(e){d.classList.add('motion')}})(document.documentElement)</script>
+<link rel="stylesheet" href="../assets/css/braise.css?v=2.17">
+<script>(function(d,w){d.classList.add('js');var state='on';try{state=localStorage.getItem('braise-motion')==='off'?'off':'on'}catch(e){}function set(v){state=v;d.dataset.motion=v;d.classList.toggle('motion',v==='on'&&d.classList.contains('motion-ready'));document.querySelectorAll('.motion-toggle').forEach(function(b){var s=b.querySelector('.motion-state');if(s)s.textContent=v.toUpperCase();else b.textContent='Animations : '+v.toUpperCase();b.setAttribute('aria-checked',String(v==='on'))});document.dispatchEvent(new Event('braise:motion-change'))}d.dataset.motion=state;document.addEventListener('click',function(e){var b=e.target.closest('.motion-toggle');if(!b)return;e.preventDefault();set(state==='on'?'off':'on');try{localStorage.setItem('braise-motion',state)}catch(err){}});document.addEventListener('DOMContentLoaded',function(){set(state)});var q=w.__tsq=[];['Verified','Expired','Error'].forEach(function(k){w['braiseTurnstile'+k]=function(){q.push(k)}})})(document.documentElement,window)</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -114,6 +114,6 @@
   </div>
 </footer>
 
-<script src="../assets/js/braise.js" defer></script>
+<script src="../assets/js/braise.js?v=2.17" defer></script>
 </body>
 </html>
