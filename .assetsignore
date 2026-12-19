@@ -1,0 +1,13 @@
+# BRAISE - fichiers internes non publies
+.git/
+.wrangler/
+node_modules/
+.github/
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+wrangler.jsonc
+wrangler.toml
+README.md
+A-LIRE.md
