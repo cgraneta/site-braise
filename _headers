@@ -1,0 +1,8 @@
+# BRAISE - cache video et exclusion des pages de test
+/assets/video/accueil.mp4
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/test-video
+  X-Robots-Tag: noindex, nofollow
+/test-video.html
+  X-Robots-Tag: noindex, nofollow
