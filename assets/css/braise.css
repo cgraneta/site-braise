@@ -470,7 +470,7 @@ html:not(.motion) *,html:not(.motion) *::before,html:not(.motion) *::after{trans
 .frame:focus-visible{outline:2px solid var(--ivory);outline-offset:4px}
 .is-scrolling .frame:hover img{transform:none;filter:saturate(.96);transition:none}
 .is-scrolling .frame{cursor:auto}
-@media(pointer:fine){.motion:not(.is-scrolling) .frame{cursor:url("../img/match-cursor.svg") 4 4,zoom-in}}
+@media(pointer:fine){.motion:not(.is-scrolling) .frame{cursor:zoom-in}}
 .hero-media img.is-loaded{transition:none}
 @media(max-width:760px){.section{padding-block:48px}.hero-media img{object-position:70% center}.fact-value{font-size:34px}}
 html[data-motion="off"] .frame:hover img{transform:none}
@@ -1112,3 +1112,4 @@ html:not(.motion-ready) .reveal,html:not(.motion-ready) .curtain{opacity:1!impor
   #gravure .engrave-fonts label:nth-child(2) span {font-size:clamp(10px,11cqi,18px)}
   #gravure .engrave-fonts label:nth-child(3) span {font-size:clamp(8px,7.5cqi,11px)}
 }
+
