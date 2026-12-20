@@ -1,4 +1,4 @@
-/* BRAISE — V2.17.7 · script unique (toutes les pages)
+/* BRAISE — V2.17.8 · script unique (toutes les pages)
    Modules : préférences d'animation · images · en-tête et défilement ·
    défilement fluide et ancres · menu mobile · logo flamme · révélations
    et rideaux · boutons magnétiques · visionneuse ·
@@ -211,7 +211,7 @@
       const f = frames[index], im = $('img', f), fig = f.closest('figure');
       big.src = im.src; big.alt = im.alt;
       $('.lb-title', dlg).textContent = $('figcaption strong', fig).textContent;
-      $('.lb-cat', dlg).textContent = $('figcaption small', fig).textContent;
+      $('.lb-cat', dlg).textContent = $('figcaption small', fig)?.textContent || '';
       $('.lb-detail', dlg).textContent = fig.dataset.detail || '';
       $('.lb-count', dlg).textContent = String(index + 1).padStart(2, '0') + ' / ' + String(frames.length).padStart(2, '0');
     }
