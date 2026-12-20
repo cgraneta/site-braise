@@ -1,4 +1,4 @@
-/* BRAISE — V2.17.1 · script unique (toutes les pages)
+/* BRAISE — V2.17.7 · script unique (toutes les pages)
    Modules : préférences d'animation · images · en-tête et défilement ·
    défilement fluide et ancres · menu mobile · logo flamme · révélations
    et rideaux · boutons magnétiques · visionneuse ·
@@ -300,12 +300,55 @@
     const sx = mask.width / w, sy = mask.height / h;
     m.setTransform(sx, 0, 0, sy, 0, 0);
     let size = Math.min(84, h * 0.46);
+    const isStudio = !!canvas.closest('.engrave-board');
     const setFont = () => { m.font = `${weight} ${size}px ${font}`; };
-    setFont();
-    while (m.measureText(text).width > w * 0.84 && size > 10) { size--; setFont(); }
     m.textAlign = 'center'; m.textBaseline = 'middle';
+    setFont();
+    // La zone utile du canvas est déjà contenue dans la matière. Conserver
+    // une marge supplémentaire pour les débords des glyphes et le halo.
+    const maxWidth = w * 0.80, maxHeight = h * 0.74;
+    const widthOf = value => {
+      const metrics = m.measureText(value);
+      return Math.max(metrics.width, 2 * Math.max(metrics.actualBoundingBoxLeft || 0, metrics.actualBoundingBoxRight || 0));
+    };
+    const graphemes = value => typeof Intl.Segmenter === 'function'
+      ? Array.from(new Intl.Segmenter('fr', {granularity:'grapheme'}).segment(value), part => part.segment)
+      : Array.from(value);
+    const wrap = value => {
+      const result = []; let line = '';
+      for (const word of value.split(/\s+/u)) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (widthOf(candidate) <= maxWidth) { line = candidate; continue; }
+        if (line) { result.push(line); line = ''; }
+        // Un mot sans espace peut lui aussi dépasser : le couper sans
+        // supprimer de caractère, en conservant les graphèmes Unicode.
+        for (const char of graphemes(word)) {
+          if (line && widthOf(line + char) > maxWidth) { result.push(line); line = ''; }
+          line += char;
+        }
+      }
+      if (line) result.push(line);
+      return result;
+    };
+    let lines = [text], lineHeight = size * 1.16;
+    if (isStudio) {
+      while (true) {
+        setFont(); lines = wrap(text); lineHeight = size * 1.16;
+        const halfGlyph = Math.max(size * .5, ...lines.map(line => {
+          const metrics = m.measureText(line);
+          return Math.max(metrics.actualBoundingBoxAscent || 0, metrics.actualBoundingBoxDescent || 0);
+        }));
+        if (lines.length <= 3 && lines.every(line => widthOf(line) <= maxWidth) && (lines.length - 1) * lineHeight + 2 * halfGlyph <= maxHeight) break;
+        size *= .94;
+        if (size < 1) break; // Garde-fou pour un canvas momentanément invisible.
+      }
+    } else {
+      // Préserver le rendu des pages Merci et 404.
+      while (m.measureText(text).width > w * .84 && size > 10) { size--; setFont(); }
+    }
+    const firstY = h / 2 - (lines.length - 1) * lineHeight / 2;
     m.fillStyle = material === 'metal' ? '#41484b' : material === 'verre' ? '#e8f7ff' : '#432719'; m.shadowColor = material === 'metal' ? '#303638' : material === 'verre' ? '#edfaff' : '#793e20'; m.shadowBlur = material === 'verre' ? 4 * d : 0.65 * d;
-    m.fillText(text, w / 2, h / 2);
+    lines.forEach((line, i) => m.fillText(line, w / 2, firstY + i * lineHeight));
     const pix = m.getImageData(0, 0, mask.width, mask.height).data, rows = [];
     for (let y = 0; y < mask.height; y += Math.max(1, Math.round(2 * sy))) {
       let lo = mask.width, hi = -1;
@@ -325,7 +368,7 @@
         c.globalAlpha = pulse;
         c.strokeStyle = '#a9e7ff'; c.lineWidth = 1.45;
         c.shadowColor = '#228dff'; c.shadowBlur = (3 + pulse * 7) * d;
-        c.strokeText(text, w/2, h/2);
+        lines.forEach((line, i) => c.strokeText(line, w / 2, firstY + i * lineHeight));
         c.restore();
         if (!reduced() && document.visibilityState === 'visible' && canvas.getBoundingClientRect().bottom > 0 && canvas.getBoundingClientRect().top < innerHeight) requestAnimationFrame(drawPreview);
       };
@@ -410,7 +453,7 @@
     const fonts = { elegant: 'Marcellus, Georgia, serif', signature: '"Cormorant Garamond", Georgia, serif', modern: 'Inter, Arial, sans-serif' };
     const smartphoneFont = window.matchMedia('(max-width: 600px)');
     let completed = false;
-    const composition = () => input.value.trim();
+    const composition = () => input.value.slice(0, 50).trim();
     const render = (animate = false) => {
       const material = selection('engrave-material'), font = smartphoneFont.matches ? 'signature' : selection('engrave-font');
       const hasText = Boolean(composition());
@@ -465,7 +508,10 @@
         }));
       }
     });
-    input.addEventListener('input', () => render(false));
+    input.addEventListener('input', () => {
+      if (input.value.length > 50) input.value = input.value.slice(0, 50);
+      render(false);
+    });
     section.querySelectorAll('input[type="radio"]').forEach(radio => radio.addEventListener('change', () => render(false)));
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); render(true); } });
     let lw = canvas.clientWidth, lh = canvas.clientHeight;
@@ -634,3 +680,4 @@ const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if
 window.addEventListener('pageshow',start);document.addEventListener('visibilitychange',start);document.addEventListener('braise:motion-change',start);
 document.addEventListener('pointerdown',()=>{if(visible&&v.paused&&!reduced.matches)start()},{passive:true});
 })();
+
