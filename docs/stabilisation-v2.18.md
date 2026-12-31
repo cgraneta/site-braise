@@ -27,3 +27,8 @@ Vérifier les références Git et les déploiements Cloudflare accessibles, iden
 
 ## Règle de suivi
 Pour chaque intervention : date, statut, changement, commit, contrôles réellement exécutés, résultat, blocages et prochaine action. Mettre à jour ce journal à chaque lot terminé.
+
+## Intervention suivante — 31 décembre 2026
+- Cloudflare : accès direct indisponible ; version déployée, restauration et isolation recette non vérifiées. Poursuite des lots Git indépendants.
+- CSS : suppression d'une règle globale motion-off redondante, conservée plus bas avec les mêmes quatre déclarations. Commit `b0a77e3a2da52fda05a71a9609b3479e42cc1bbb`.
+- Contrôle statique et relecture du fichier enregistré : 249 occurrences de !important contre 253. Tests navigateur encore nécessaires.
