@@ -1,5 +1,5 @@
 /* =========================================================
-   BRAISE — V76 · feuille de style unique
+   BRAISE — feuille de style unique · stabilisation V2.18
    1. Polices locales
    2. Variables (grille, rythme, typographie, mouvement)
    3. Base et typographie fine
@@ -1026,7 +1026,7 @@ html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="of
 .events-cta .button{min-width:min(100%,230px);justify-content:center}
 @media(max-width:760px){.events-cta .button{width:100%}}
 
-/* V2.15.1 — bouton devis directement sous le texte Événements */
+
 
 
 /* V2.15.1 — bouton devis sous le texte Événements */
