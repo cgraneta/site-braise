@@ -979,10 +979,6 @@ html[data-motion="off"] #gravure .engrave-scene.is-finished .engrave-board::befo
 .motion-toggle{min-height:44px;min-width:126px;cursor:pointer;pointer-events:auto!important;position:relative;z-index:2}
 html[data-motion="on"] .hero-media .hero-video,
 html[data-motion="on"] .hero .hero-media .hero-video{visibility:visible}
-html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after{
-  scroll-behavior:auto!important;animation-duration:.01ms!important;
-  animation-iteration-count:1!important;transition-duration:.01ms!important
-}
 html[data-motion="off"] .gallery .frame,
 html[data-motion="off"] .atelier-grid .frame{opacity:1!important;translate:none!important;clip-path:none!important}
 
